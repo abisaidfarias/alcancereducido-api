@@ -1,6 +1,8 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import morgan from 'morgan';
+import mongoose from 'mongoose';
 import swaggerUi from 'swagger-ui-express';
 import { config } from './config/config.js';
 import { connectDB } from './config/database.js';
@@ -15,6 +17,9 @@ import uploadRoutes from './routes/uploadRoutes.js';
 const app = express();
 
 // Middlewares
+// CSP desactivado: Swagger UI usa scripts inline para inicializarse y
+// un CSP por defecto rompería la documentación en /api-docs.
+app.use(helmet({ contentSecurityPolicy: false }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use(cors({
   origin: config.allowedOrigins,
@@ -43,6 +48,17 @@ app.get('/', (req, res) => {
         marcas: '/api/marcas',
         upload: '/api/upload'
       }
+  });
+});
+
+// Health check: estado real de la conexión a la base de datos,
+// pensado como base para futuras alarmas de monitoreo.
+app.get('/health', (req, res) => {
+  const dbConnected = mongoose.connection.readyState === 1;
+  res.status(dbConnected ? 200 : 503).json({
+    status: dbConnected ? 'ok' : 'degraded',
+    database: dbConnected ? 'connected' : 'disconnected',
+    uptime: process.uptime(),
   });
 });
 
